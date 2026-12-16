@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>notes-to-quiz</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f4f6fb;
+    color: #1f2328;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; color: #1a73e8; }
+  .sub { margin: 0 0 20px; color: #5f6368; }
+  .card {
+    background: #fff;
+    border: 1px solid #e0e4ea;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    padding: 12px;
+    font: inherit;
+    font-size: 16px;
+    color: inherit;
+    background: #fff;
+    border: 1px solid #c9d1db;
+    border-radius: 8px;
+    resize: vertical;
+  }
+  textarea:focus { outline: 2px solid #1a73e8; outline-offset: 1px; border-color: transparent; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .count { font-size: 0.85rem; color: #5f6368; }
+  .count.over { color: #c5221f; font-weight: 600; }
+  button { font: inherit; cursor: pointer; }
+  #go {
+    background: #1a73e8;
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-weight: 600;
+  }
+  #go:disabled { background: #9aa0a6; cursor: wait; }
+  #go:focus-visible, .option:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+  .status { color: #1a73e8; font-weight: 500; margin: 0 0 16px; }
+  .error {
+    background: #fce8e6;
+    color: #a50e0e;
+    border: 1px solid #f7c5c0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 0 0 16px;
+  }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  .qhead { margin: 24px 0 12px; }
+  .question { margin-bottom: 12px; }
+  .qtext { font-weight: 600; margin: 0 0 12px; }
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .option {
+    width: 100%;
+    text-align: left;
+    background: #f8f9fb;
+    color: inherit;
+    border: 1px solid #c9d1db;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 16px;
+  }
+  .option:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+  .options.answered .option { cursor: default; }
+  .option.right { background: #e6f4ea; border-color: #34a853; color: #137333; font-weight: 600; }
+  .option.wrong { background: #fce8e6; border-color: #ea4335; color: #a50e0e; }
+  .note {
+    margin: 10px 0 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    background: #f1f3f4;
+    color: #3c4043;
+  }
+  .note.right { background: #e6f4ea; color: #137333; }
+  .note.wrong { background: #fce8e6; color: #a50e0e; }
+  @media (max-width: 480px) {
+    .wrap { padding: 16px 12px 48px; }
+    .card { padding: 14px; }
+    .row { flex-direction: column-reverse; align-items: stretch; }
+    #go { width: 100%; }
+    .count { text-align: right; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>notes-to-quiz</h1>
+    <p class="sub">Paste your lecture notes. Get a short summary and 5 practice questions.</p>
+  </header>
+
+  <section class="card">
+    <label for="notes">Your notes</label>
+    <textarea id="notes" rows="8" placeholder="Paste your lecture notes here..."></textarea>
+    <div class="row">
+      <span id="count" class="count">0 / 8000</span>
+      <button id="go" type="button">Make my quiz</button>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <section id="results" hidden>
+    <div class="card">
+      <h2>Summary</h2>
+      <p id="summary"></p>
+    </div>
+    <h2 class="qhead">Questions</h2>
+    <div id="questions"></div>
+  </section>
+</main>
+
+<script>
+  var MAX_NOTES = 8000;
+
+  var notesEl = document.getElementById('notes');
+  var countEl = document.getElementById('count');
+  var goBtn = document.getElementById('go');
+  var statusEl = document.getElementById('status');
+  var errorEl = document.getElementById('error');
+  var resultsEl = document.getElementById('results');
+  var summaryEl = document.getElementById('summary');
+  var questionsEl = document.getElementById('questions');
+
+  notesEl.addEventListener('input', function () {
+    var length = notesEl.value.length;
+    countEl.textContent = length + ' / ' + MAX_NOTES;
+    countEl.classList.toggle('over', length > MAX_NOTES);
+  });
+
+  goBtn.addEventListener('click', makeQuiz);
+
+  function setLoading(on) {
+    goBtn.disabled = on;
+    goBtn.textContent = on ? 'Making your quiz...' : 'Make my quiz';
+    statusEl.hidden = !on;
+    if (on) {
+      statusEl.textContent = 'Reading your notes and writing questions. This can take a few seconds.';
+      resultsEl.hidden = true;
+    }
+  }
+
+  function showError(message) {
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+  }
+
+  function hideError() {
+    errorEl.textContent = '';
+    errorEl.hidden = true;
+  }
+
+  async function makeQuiz() {
+    hideError();
+    var notes = notesEl.value;
+
+    if (!notes.trim()) {
+      showError('Paste your notes first.');
+      return;
+    }
+    if (notes.length > MAX_NOTES) {
+      showError('Your notes are ' + notes.length + ' characters long. The limit is ' + MAX_NOTES + '. Trim them a little and try again.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      var res;
+      try {
+        res = await fetch('/api/quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notes: notes })
+        });
+      } catch (networkError) {
+        throw new Error('Could not reach the server. Check that it is still running, then try again.');
+      }
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        throw new Error(data.error || 'Something went wrong (HTTP ' + res.status + ').');
+      }
+      render(data);
+    } catch (err) {
+      showError(err.message || 'Something went wrong. Please try again.');
+      resultsEl.hidden = true;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Builds the page with DOM nodes and textContent, never innerHTML, so text
+  // from the model is always shown as plain text.
+  function render(quiz) {
+    summaryEl.textContent = quiz.summary;
+    questionsEl.replaceChildren();
+
+    quiz.questions.forEach(function (q, index) {
+      var card = document.createElement('div');
+      card.className = 'card question';
+
+      var title = document.createElement('p');
+      title.className = 'qtext';
+      title.textContent = (index + 1) + '. ' + q.question;
+      card.append(title);
+
+      var list = document.createElement('div');
+      list.className = 'options';
+
+      var note = document.createElement('p');
+      note.className = 'note';
+      note.hidden = true;
+
+      var buttons = [];
+      var answered = false;
+      q.options.forEach(function (text, i) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option';
+        btn.textContent = text;
+        btn.addEventListener('click', function () {
+          // Once an answer is picked, lock the question so the score stays honest.
+          // Buttons stay enabled so keyboard focus is not lost after a click.
+          if (answered) return;
+          answered = true;
+          list.classList.add('answered');
+
+          var isRight = i === q.correctIndex;
+          btn.classList.add(isRight ? 'right' : 'wrong');
+          if (!isRight) buttons[q.correctIndex].classList.add('right');
+
+          note.textContent = (isRight ? 'Correct. ' : 'Not quite. ') + q.explanation;
+          note.classList.add(isRight ? 'right' : 'wrong');
+          note.hidden = false;
+        });
+        buttons.push(btn);
+        list.append(btn);
+      });
+
+      card.append(list, note);
+      questionsEl.append(card);
+    });
+
+    resultsEl.hidden = false;
+    resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+</script>
+</body>
+</html>

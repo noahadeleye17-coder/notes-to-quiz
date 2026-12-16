@@ -1,0 +1,8 @@
+# Secrets stay out of git. Copy .env.example to .env for your own key.
+.env
+.env.*
+!.env.example
+
+# Nothing to install for this demo, but keep build junk out anyway.
+node_modules/
+*.log
