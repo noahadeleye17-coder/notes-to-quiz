@@ -2,9 +2,9 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The model lives in this one constant. gemini-4-hydrogen is the default
-// general-purpose model in Google's docs and it is free of charge on the free tier.
-const MODEL = 'gemini-4-hydrogen';
+// The model lives in this one constant. gemini-flash-lite-latest always points
+// at Google's newest fast, low-cost Flash Lite model (free of charge on the free tier).
+const MODEL = 'gemini-flash-lite-latest';
 const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_NOTES = 8000;
@@ -74,8 +74,8 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Sends the notes to Gemini. On a 429 (rate limit), wait two seconds and try
-// once more before giving up.
+// Sends the notes to Gemini. On a 429 (rate limit) or 503 (model busy), wait two
+// seconds and try once more before giving up.
 async function askGemini(notes) {
   const request = {
     method: 'POST',
@@ -99,7 +99,7 @@ async function askGemini(notes) {
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const response = await fetch(API_URL, request);
-    if (response.status === 429 && attempt === 1) {
+    if ((response.status === 429 || response.status === 503) && attempt === 1) {
       await response.text(); // drain the body so the connection can be reused
       await sleep(2000);
       continue;

@@ -42,9 +42,9 @@ There is no install step. `.env` is ignored by git, so your key stays on your ma
 3. The server checks that JSON once more and sends `{ summary, questions }` to the page.
 4. Each question is `{ question, options, correctIndex, explanation }` with 4 options.
 
-The model name is in one constant at the top of `server.js` (`MODEL`). It is set to `gemini-4-hydrogen`, the default general-purpose model in Google's docs, which is free of charge on the free tier. See `TEST_NOTES.md` for where those facts come from.
+The model name is in one constant at the top of `server.js` (`MODEL`). It is set to `gemini-flash-lite-latest`, the alias for Google's newest fast Flash Lite model. See `TEST_NOTES.md` for why it was picked and the test results.
 
-If Gemini answers with 429 (rate limit), the server waits 2 seconds and tries once more. If that also fails, the page shows a friendly message asking you to wait a bit.
+If Gemini answers with 429 (rate limit) or 503 (model busy), the server waits 2 seconds and tries once more. If that also fails, the page shows a friendly message asking you to wait a bit or try again in a moment.
 
 The API key is only read on the server and sent to Google in a request header. It is never put in the page, the JSON responses or the logs.
 

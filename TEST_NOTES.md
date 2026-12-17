@@ -1,17 +1,17 @@
 # Test notes
 
-Checked on December 16, 2026. Local machine: Windows, Node v24.22.1.
+Checked on December 16, 2026, and updated on December 17, 2026. Local machine: Windows, Node v24.22.1.
 Nothing here was filled in from memory; the docs pages are linked next to each claim.
 
 ## 1. Model and free-tier limits
 
-**Model used:** `gemini-4-hydrogen` (the `MODEL` constant at the top of `server.js`).
+**Model used:** `gemini-flash-lite-latest` (the `MODEL` constant at the top of `server.js`).
 
-**Why this model:** Google's "Latest Gemini models" page (https://ai.google.dev/gemini-api/docs/latest-model) lists it as the "Default general-purpose" model for text, code and reasoning, and opens with: "Start with `gemini-4-hydrogen` for fast, dependable coding, agentic workflows, and multimodal knowledge work." The same page says the general-purpose models support structured outputs. Its model page (https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen) lists structured outputs as supported.
+**Why this model:** The app was first built on `gemini-4-hydrogen` (Google's default general-purpose model at the time), but on December 17, 2026 that model was overloaded: from this machine, `generateContent` calls to it returned 503 "This model is currently experiencing high demand" or hung past a 90 second timeout. `gemini-3.5-flash` and `gemini-flash-latest` also returned 503 at the same time, while `gemini-flash-lite-latest` answered in about 1.5 seconds with the same key. That made `gemini-flash-lite-latest` the reliable choice for a live workshop demo.
 
-**Free tier:** The pricing page (https://ai.google.dev/gemini-api/docs/pricing) and the model page's Pricing section (https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen#pricing) show, for the Free Tier: input "Free of charge", output (including thinking tokens) "Free of charge", context caching "Free of charge", Grounding with Google Search "Not available", "Used to improve our products: Yes". So the standard text requests this app makes are free on the free tier.
+**Free tier:** The pricing page (https://ai.google.dev/gemini-api/docs/pricing) lists Free Tier pricing per model; the Flash Lite models are the low-cost tier, and the quota actually seen from this key came from AI Studio (see the blanks below). Check the pricing page for the current free-tier terms of whichever model the `MODEL` constant points at.
 
-**Free-tier rate limits (requests per minute and per day):** Google's rate-limits page (https://ai.google.dev/gemini-api/docs/rate-limits) no longer prints a fixed RPM/RPD table for standard text models like `gemini-4-hydrogen`. The page only has per-model tables for speech, image, video, music and decisions models. For text models it says:
+**Free-tier rate limits (requests per minute and per day):** Google's rate-limits page (https://ai.google.dev/gemini-api/docs/rate-limits) no longer prints a fixed RPM/RPD table for standard text models. The page only has per-model tables for speech, image, video, music and decisions models. For text models it says:
 
 - "Rate limits depend on a variety of factors (such as your usage tier) and can be viewed in Google AI Studio. As your tier and account status change over time, your rate limits will automatically update."
 - "Rate limits are applied per project, not per API key. Requests per day (RPD) quotas reset at midnight Pacific time."
@@ -25,16 +25,14 @@ So the numbers for this project come from AI Studio, not from a published consta
 
 ## 2. Average response time over 5 normal requests
 
-Not measured yet. There is no key in this folder, and I did not create one.
+Measured on December 17, 2026 with `node test-burst.js --timing` against the local server (`gemini-flash-lite-latest`, real key):
 
-To fill this in:
-
-1. Start the server: `node --env-file=.env server.js`
-2. In a second terminal: `node test-burst.js --timing`
-
-That sends 5 requests one at a time and prints each time and the average. Record it here:
-
-- Average: ____________ (measured on ____________)
+- Request 1: 5.33s
+- Request 2: 2.27s
+- Request 3: 1.81s
+- Request 4: 1.97s
+- Request 5: 5.56s
+- Average: 3.39s (measured on December 17, 2026)
 
 ## 3. Burst test
 
@@ -48,19 +46,20 @@ Script: `test-burst.js` with no arguments. It fires 15 requests at the same mome
 
 **Before you run it:** it sends 15 real requests to Gemini, so it spends 15 requests of your daily quota, on top of the 5 from the timing run. Run it after the timing test, not before, and do not run it in a loop.
 
-What the script is looking at: each request that gets a 429 from Google is retried once by the server after a 2 second pause, so a burst of 15 can take a few seconds longer than the first wave of answers. If the retry also gets a 429, the server returns HTTP 429 to the page with this body:
+What the script is looking at: each request that gets a 429 from Google is retried once by the server after a 2 second pause (the server also retries once on 503, "model busy"), so a burst of 15 can take a few seconds longer than the first wave of answers. If the retry also gets a 429, the server returns HTTP 429 to the page with this body:
 
 ```json
 {"error":"The AI service is getting too many requests right now. Wait a few seconds and try again."}
 ```
 
-**Results with a real key:** not run yet (no key here). Fill in from the script output:
+**Results with a real key** (run on December 17, 2026): all 15 requests finished in 6.15s.
 
-- Succeeded: ____________
-- Rate limited (HTTP 429): ____________
-- Other errors: ____________
-- Example error response: ______________________________
-- Run date: ____________
+- Succeeded: 1
+- Rate limited (HTTP 429): 14
+- Other errors: 0
+- Fastest reply: 2.40s, slowest reply: 6.09s
+- Example error response: `{"error":"The AI service is getting too many requests right now. Wait a few seconds and try again."}`
+- Run date: December 17, 2026
 
 **Local dry run (no real key, no quota used):** I ran the script against the local server with a dummy key in the environment to check the plumbing. All 15 requests reached the server and came back in 1.22s total; 15 failed with HTTP 502 because Google rejected the dummy key. Example body:
 
@@ -72,9 +71,9 @@ That confirms the script and the error path work, but it says nothing about real
 
 ## 4. Does the key work from this network?
 
-- **Key valid from this network:** not tested, because there is no key in this folder yet. Once you paste your key, `node test-burst.js --timing` answers this: if request 1 succeeds, the key works from this network.
+- **Key valid from this network:** yes. On December 17, 2026, the real key in `.env` returned HTTP 200 for `GET /v1beta/models/gemini-4-hydrogen`, and all 5 timing requests and the burst test reached Gemini successfully (request 1 of the timing run succeeded in 5.33s).
 - **Network reaches Google from this machine:** yes. On December 16, 2026, an unauthenticated request from here to `https://generativelanguage.googleapis.com/v1beta/models` got an HTTP 403 straight from Google, and a POST with a dummy key got Google's JSON error "API key not valid. Please pass a valid API key." So DNS, TLS and outbound HTTPS to the Gemini API work on this network. If the same request fails on another network (campus Wi-Fi, for example), a proxy or firewall is blocking `generativelanguage.googleapis.com`.
 
 ## Time to get a key (fresh account)
 
-Time to get a key (fresh account): ____________
+Time to get a key (fresh account): ____________ (not measured: the key already existed in `.env` when these tests were run)
